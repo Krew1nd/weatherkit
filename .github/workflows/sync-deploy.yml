@@ -17,6 +17,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  workflow-keepalive:
+    # 独立于部署运行：即使同步或部署失败，也能尝试保活。
+    # 只调用本工作流的启用 API，不创建空提交，不启用其他工作流。
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Keep scheduled workflow enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api --method PUT \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/sync-deploy.yml/enable"
+          echo 'Keepalive succeeded for sync-deploy.yml (no dummy commit).'
+
   sync-deploy:
     runs-on: ubuntu-latest
     steps:
